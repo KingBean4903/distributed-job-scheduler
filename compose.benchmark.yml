@@ -12,7 +12,7 @@ services:
     command:
       - "postgres"
       - "-c"
-      - "shared_preload_libraries=pg_wait_sampling"
+      - "shared_preload_libraries=pg_stat_statements,pg_wait_sampling"
     volumes:
       - pgdata:/var/lib/postgresql/data	
     healthcheck:
@@ -30,7 +30,7 @@ services:
       SCHEDULER_INSTANCE_ID: benchmark-a
       SCHEDULER_ENABLED: "true"
       SCHEDULER_BENCHMARK_ENABLED:  "false"
-      SCHEDULER_WORKER_THREADS: "16"
+      SCHEDULER_WORKER_THREADS: "4"
       SCHEDULER_WORKER_BATCH_SIZE: "10"
       SCHEDULER_BENCHMARK_JOB_COUNT: "100000"
       SCHEDULER_BENCHMARK_TIMEOUT: "330s"
@@ -59,10 +59,13 @@ services:
       SCHEDULER_BENCHMARK_JOB_COUNT: "100000"
       SCHEDULER_BENCHMARK_TIMEOUT: "330s"
       SCHEDULER_BENCHMARK_POLL_INTERVAL: "1s"
+    volumes:
+      - ./benchmark-results:/app/benchmark-results
     depends_on:
       postgres:
         condition: service_healthy
     command: ["seed"]
 
 volumes:
+  benchmark-results:
   pgdata:

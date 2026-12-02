@@ -1,5 +1,6 @@
 package com.example.demo.benchmark;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -18,20 +19,28 @@ import com.example.demo.execution.worker.Worker;
 		havingValue="true")
 public class BenchmarkRunner implements CommandLineRunner {
 	
+	private final Path metricsFile = Path.of(
+			"benchmark-results",
+			"scheduler-4-workers.csv");
+	
 	
 	private final BenchmarkProperties properties;
 	private final BenchmarkFixtureSeederContract seeder;
 	private final BenchmarkVerification verification;
 	private final Worker worker; 
 	
+	private final BenchmarkMetricsCollector metricsCollector;
+	
 	public BenchmarkRunner(
 			  BenchmarkProperties properties,
 			  BenchmarkFixtureSeederContract seeder,
 			  BenchmarkVerification verification,
+			  BenchmarkMetricsCollector metricsCollector,
 			  Worker worker) {
 			this.properties = properties;
 			this.seeder = seeder;
 			this.worker = worker;
+			this.metricsCollector = metricsCollector;
 			this.verification = verification;
 	}
 
@@ -85,6 +94,9 @@ public class BenchmarkRunner implements CommandLineRunner {
 	private void monitor() throws Exception {
 		
 		
+		metricsCollector.start(metricsFile);
+		
+		
 		long started = System.nanoTime();
 		
 		Instant deadline = Instant.now().plus(properties.timeout());
@@ -118,15 +130,19 @@ public class BenchmarkRunner implements CommandLineRunner {
 				verification.countByStatus();
 		
 		double claimLatency = median(worker.getClaims());
+		
+        metricsCollector.snapshot("TIMEOUT_300S");
+        
+        metricsCollector.close();
 	
-	throw new IllegalArgumentException( 
+        throw new IllegalArgumentException( 
 			"BENCHMARK_TIMEOUT after " + 
 				properties.timeout() + " status counts" + counts + "Claim latency: " + claimLatency + "s");
 		
 	}
 	
 
-	private void reportAndVerify(long started) {
+	private void reportAndVerify(long started) throws Exception {
 		
 		Map<String, Long> counts = 
 				verification.countByStatus();
@@ -167,6 +183,12 @@ public class BenchmarkRunner implements CommandLineRunner {
 				total, succeeded, failed,
 				elapsedSeconds, total/elapsedSeconds,
 				counts, claimLatency);
+		
+		
+	    metricsCollector.snapshot("FINAL_DRAIN");
+	    metricsCollector.close();
+	    
+
 	}
 	
 	public Double median(List<Double> list) {

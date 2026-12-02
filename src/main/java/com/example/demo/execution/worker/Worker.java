@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import com.example.demo.benchmark.BenchmarkWorkerMetrics;
 import com.example.demo.execution.domain.JobExecution;
 import com.example.demo.execution.executor.ExecutionResult;
 import com.example.demo.execution.executor.JobExecutor;
@@ -31,6 +32,8 @@ import com.example.demo.job.JobRepository;
 public class Worker {
 	
 	private static final Logger log = LoggerFactory.getLogger(Worker.class);
+	
+	private final BenchmarkWorkerMetrics benchmarkWorkerMetrics;
 	
 	private final ExecutionClaimService claimService;
 	private final JobRepository jobRepository;
@@ -51,6 +54,7 @@ public class Worker {
 	public Worker(
 			ExecutionClaimService claimService,
 			JobRepository jobRepository,
+			BenchmarkWorkerMetrics benchmarkWorkerMetrics,
 			JobExecutorRegistry executorRegistry,
 			ExecutionCompletionService completionService,
 			ExecutorService workerExecutor,
@@ -63,6 +67,7 @@ public class Worker {
 		this.workerExecutor = workerExecutor;
 		this.executorRegistry = executorRegistry;
 		this.retryService = retryService;
+		this.benchmarkWorkerMetrics = benchmarkWorkerMetrics;
 		this.workerIdentity = workerIdentity;
 		this.activeExecutionsRegistry = activeExecutionsRegistry;
 	}
@@ -79,13 +84,18 @@ public class Worker {
 		
 		double duration = (System.nanoTime() - start) / 1_000_000_000.00;
 		
+		benchmarkWorkerMetrics.onClaimed(executions.size());
+		
 		claims.add(duration);
 		
 		for (JobExecution execution: executions) {
 			
 			activeExecutionsRegistry.add(execution.getId());
 			
-		    workerExecutor.submit(() -> execute(execution));
+		    workerExecutor.submit(() -> {
+		    	execute(execution);
+		    
+		    });
 		}
 		
 	}
@@ -281,6 +291,8 @@ public void execute(JobExecution execution, AtomicInteger counter) {
 
 public void execute(JobExecution execution) {
 	
+	benchmarkWorkerMetrics.onExecutionStarted();
+	
 	long totalStart = System.nanoTime();
 	
 	try {
@@ -338,6 +350,7 @@ public void execute(JobExecution execution) {
 	}  finally {
 					
 		activeExecutionsRegistry.remove(execution.getId());
+    	benchmarkWorkerMetrics.onExecutionFinished();
 	}
 } 
 	

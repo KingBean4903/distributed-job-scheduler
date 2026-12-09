@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.example.demo.benchmark.BenchmarkWorkerMetrics;
+import com.example.demo.execution.ExecutionOutcome;
 import com.example.demo.execution.domain.JobExecution;
 import com.example.demo.execution.executor.ExecutionResult;
 import com.example.demo.execution.executor.JobExecutor;
@@ -93,7 +95,7 @@ public class Worker {
 			activeExecutionsRegistry.add(execution.getId());
 			
 		    workerExecutor.submit(() -> {
-		    	execute(execution);
+		    	//execute(execution);
 		    
 		    });
 		}
@@ -289,71 +291,62 @@ public void execute(JobExecution execution, AtomicInteger counter) {
 		}
 	} 
 
-public void execute(JobExecution execution) {
+public CompletableFuture<ExecutionOutcome> execute(UUID executionId) {
 	
-	benchmarkWorkerMetrics.onExecutionStarted();
+	String workerId = workerIdentity.getWorkerId();
 	
-	long totalStart = System.nanoTime();
+	JobExecution execution = 
+			claimService.claim(executionId, workerId);
+	
+	if (execution == null) {
+		return CompletableFuture.completedFuture(
+				ExecutionOutcome.ALREADY_HANDLED);
+	}
+	
+	activeExecutionsRegistry.add(executionId);
+	
+	return CompletableFuture.supplyAsync(
+	 () -> executeClaimed(execution), workerExecutor)
+			.whenComplete((result, error) -> 
+			 activeExecutionsRegistry.remove(executionId));
+} 
+	
+
+private ExecutionOutcome executeClaimed(JobExecution execution) {
+	
+	UUID executionId = execution.getId();
+	String workerId = workerIdentity.getWorkerId();
 	
 	try {
 		
-		long jobLookupStart = System.nanoTime();
+		Job job = jobRepository.findById(executionId)
+						.orElseThrow();
 		
+		JobExecutor executor = 
+				executorRegistry.getExecutor(job.getJobType());
 		
+		ExecutionResult result =
+				executor.execute(job, execution);
 		
-		
-		Job job = jobRepository.findById(execution.getJobId())
-						.orElseThrow(() -> 
-						new IllegalStateException(
-								"Job not found " + 
-								execution.getJobId()));
-		
-		long lookupNanos = System.nanoTime() - jobLookupStart;
-		
-		JobExecutor executor = executorRegistry
-				.getExecutor(job.getJobType());
-		
-		
-		ExecutionResult result = executor.execute(job, execution);
-		
-		
-		
-		activeExecutionsRegistry.add(execution.getId());
-		
-		long completionStart = System.nanoTime();
-		
-		String workerId = workerIdentity.getWorkerId();
-		
-		if (result.success()) {
+		if (result.success()) { 
+			boolean completed = 
+					completionService.succeed(executionId, workerId);
 			
-			boolean completed =
-								completionService.succeed(
-										execution.getId(), 
-										workerId);
+			return completed ? ExecutionOutcome.SUCCESS : ExecutionOutcome.LOST_LEASE;
 			
-			if (!completed) {
-				// We lost the ownership
-				// Do not mutate the execution
-				throw new IllegalStateException("Lost ownership of execution "  + execution.getId());
-			}
+		} 
 			
-					
-		} else {
-		//	retryService.handleFailure(job, execution.getId()kkk, result);
-			completionService.fail(execution.getId(), result.error());
-		}	
+			retryService.handleFailure(job, executionId, result);
 		
-		long completionNanos = System.nanoTime() - completionStart;
+			return ExecutionOutcome.FAILED;
+			
+	} catch(Exception e) {
 		
-
+		return ExecutionOutcome.FAILED;
 		
-	}  finally {
-					
-		activeExecutionsRegistry.remove(execution.getId());
-    	benchmarkWorkerMetrics.onExecutionFinished();
 	}
-} 
 	
+}
 	
 	public Set<UUID> getActiveExecutions() {
 		return activeExecutionsRegistry.snapshot();

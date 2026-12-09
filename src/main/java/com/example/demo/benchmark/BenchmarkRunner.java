@@ -47,7 +47,7 @@ public class BenchmarkRunner implements CommandLineRunner {
 	@Override
 	public void run(String... args) throws Exception {
 		
-		String mode = args.length == 0 ? "monitor" : args[0];
+	/*	String mode = args.length == 0 ? "monitor" : args[0];
 		
 		switch(mode) {
 		case "seed" -> seed();
@@ -55,6 +55,7 @@ public class BenchmarkRunner implements CommandLineRunner {
 		default -> throw new IllegalArgumentException(
 				"Expected mode: seed or monitor");
 		}
+		*/
 		
 	}
 	

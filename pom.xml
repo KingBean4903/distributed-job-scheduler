@@ -78,6 +78,12 @@
 		    <artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 		
+		<!-- Kafka dependency  --> 
+		<dependency>
+		    <groupId>org.springframework.kafka</groupId>
+		    <artifactId>spring-kafka</artifactId>
+		    <version>4.2.0</version>
+		</dependency>
 
 		<dependency>
 			    <groupId>org.wiremock.integrations</groupId>

@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.example.demo.execution.domain.ExecutionStatus;
 import com.example.demo.execution.domain.JobExecution;
 import com.example.demo.execution.repository.JobExectionRepository;
 
@@ -49,6 +51,33 @@ public class ExecutionClaimService {
 		}
 		
 		return executions;
+	}
+	
+	@Transactional
+	public JobExecution claim(
+			UUID executionId,
+			String workerId) {
+		
+		JobExecution execution =
+				executionRepository.findByIdForUpdate( 
+						executionId)
+						.orElseThrow(() -> new IllegalArgumentException(
+								"Execution not found: " + executionId));
+		
+		if(execution.getStatus() != ExecutionStatus.READY) {
+			return null;
+		}
+		
+		Instant now = Instant.now(clock);
+		
+		Instant leaseExpiresAt = now.plus(workerLeaseDuration);
+		
+		
+		execution.start(workerId, leaseExpiresAt);
+		
+
+		return execution;
+		
 	}
 	
 }

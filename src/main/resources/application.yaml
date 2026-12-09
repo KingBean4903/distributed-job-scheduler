@@ -21,9 +21,26 @@ spring:
   main:
     allow-bean-definition-overriding: true
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.JsonSerializer
+    consumer:
+      group-id: scheduler-workers
+      enable-auto-commit: false
+      key-deserailizer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.example.demok
+
+    listener:
+      ack-mode: manual
+
 scheduler:
   worker:
     threads: 4
+    queue-capacity: 100
     batch-size: 10
     lease-duration-seconds: 30
     heartbeat-interval-millis: 10000

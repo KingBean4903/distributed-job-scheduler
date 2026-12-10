@@ -11,16 +11,17 @@ import org.springframework.context.annotation.Primary;
 public class TestClockConfig {
 	
 	@Bean
+	@Primary
 	public MutableClock mutableClock() {
 		return new MutableClock(
 				Instant.parse("2026-10-02T09:00:00Z"));
 	}
 	
-	@Bean
-	@Primary
-	public Clock clock(MutableClock mutableClock) {
-		return mutableClock;
-	}
+//	@Bean
+//	@Primary
+//	public Clock clock(MutableClock mutableClock) {
+//		return mutableClock;
+//	}
 	
 
 }

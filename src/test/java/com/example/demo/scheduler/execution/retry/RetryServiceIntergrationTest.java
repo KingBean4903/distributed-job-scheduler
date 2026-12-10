@@ -77,7 +77,7 @@ public class RetryServiceIntergrationTest {
 		
 		Instant before = Instant.now();
 		
-		retryService.handleFailure(job, execution.getId(), result);
+		retryService.handleFailure(job, execution.getId(), "random-worker", result);
 		
 		Instant after = Instant.now();
 		
@@ -134,7 +134,7 @@ public class RetryServiceIntergrationTest {
 						500, 
 						"Internal server error");
 		
-		retryService.handleFailure(job, execution.getId(), result);
+		retryService.handleFailure(job, execution.getId(), "random-worker", result);
 				
 		
 		JobExecution updated = 

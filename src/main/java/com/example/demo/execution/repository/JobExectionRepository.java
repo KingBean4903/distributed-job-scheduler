@@ -131,6 +131,69 @@ public interface JobExectionRepository extends JpaRepository<JobExecution, UUID>
 			@Param("executionId") UUID executionId);
 	
 	
+	// Retry fencing
+	@Modifying
+	@Query("""
+			UPDATE JobExecution e
+			SET e.status = com.example.demo.execution.domain.ExecutionStatus.READY,
+				e.nextAttemptAt = :nextAttemptAt,
+				e.error = :error,
+				e.workerId = NULL,
+				e.leaseExpiresAt = NULL,
+				e.startedAt = NULL,
+				e.completedAt = NULL
+				WHERE e.id = :executionId
+				AND e.status = com.example.demo.execution.domain.ExecutionStatus.RUNNING
+				AND e.workerId = :workerId
+				AND e.leaseExpiresAt > :now
+			""")
+	int retryIfOwned(
+			@Param("executionId") UUID executionId,
+			@Param("workerId") String workerId,
+			@Param("nextAttemptAt") Instant nextAttemptAt,
+			@Param("error") String error,
+			@Param("now") Instant now);
+	
+	
+	// DLQ Fencing
+	@Modifying
+	@Query("""
+			UPDATE JobExecution e
+			SET e.status = com.example.demo.execution.domain.ExecutionStatus.DLQ,
+			e.error = :reason,
+			e.completedAt = :now,
+			e.workerId = NULL,
+			e.leaseExpiresAt = NULL
+			WHERE e.id = :executionId
+			AND e.workerId = :workerId
+			AND e.leaseExpiresAt > :now
+			""")
+	int moveToDlqIfOwned(
+			@Param("executionId") UUID executionId,
+			@Param("workerId") String workerId,
+			@Param("reason") String reason,
+			@Param("now") Instant now);
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	
 	
 	

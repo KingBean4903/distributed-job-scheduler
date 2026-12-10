@@ -336,7 +336,15 @@ private ExecutionOutcome executeClaimed(JobExecution execution) {
 			
 		} 
 			
-			retryService.handleFailure(job, executionId, result);
+			boolean handled = retryService.handleFailure(
+					job, 
+					executionId, 
+					workerId, 
+					result);
+			
+			if (!handled) {
+				System.out.println("Lost lease while handling failure " + workerId);
+			}
 		
 			return ExecutionOutcome.FAILED;
 			

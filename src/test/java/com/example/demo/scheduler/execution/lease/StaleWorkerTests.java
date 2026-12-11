@@ -52,7 +52,7 @@ public class StaleWorkerTests {
 	@Test
 	public void staleWorkerCannotScheduleRetry() {
 	
-	UUID executionId=  createReadyExecution();
+	UUID executionId=  createReadyExecution(3);
 	
 	//  A owns it
 	claimService.claim(executionId, "worker-a");
@@ -101,7 +101,86 @@ public class StaleWorkerTests {
 	
 	}
 	
-	private UUID createReadyExecution() {
+	// Test legitimate failure
+	@Test
+	void currentWorkerCanScheduleRetry() {
+		
+		UUID executionId = createReadyExecution(3);
+		
+		JobExecution executionA = claimService.claim(executionId, "worker-A");
+		
+		ExecutionResult failure =
+				ExecutionResult.failure(
+						FailureType.SERVER_ERROR, 
+						500, 
+						"provider failure");
+		
+		Job job = jobRepository.findById(executionA.getJobId())
+				.orElseThrow();
+		
+		boolean handled = 
+				retryService.handleFailure(
+						job, 
+						executionId, 
+						"worker-A", 
+						failure);
+		
+		
+		assertThat(handled).isTrue();
+		
+		JobExecution execution  = 
+				executionRepository.findById(executionId)
+				.orElseThrow();
+		
+		assertThat(execution.getStatus())
+			.isEqualTo(ExecutionStatus.READY);
+		
+		assertThat(execution.getWorkerId())
+				.isNull();
+		
+		assertThat(execution.getNextAttemptAt())
+				.isNotNull();
+		
+	}	
+	
+	// Test Exhausted retries
+	void exhaustedExecutionMovesToDlq() {
+		
+		UUID executionId = createReadyExecution(0);
+		
+		JobExecution executionA = claimService.claim(executionId, "worker-A");
+		
+		ExecutionResult  result =
+				ExecutionResult.failure(
+						FailureType.SERVER_ERROR, 
+						500, 
+						"provider failed");
+		
+		
+		
+		Job job = jobRepository.findById(executionA.getJobId())
+				.orElseThrow();
+		
+		boolean handled = 
+				retryService.handleFailure(
+						job, 
+						executionId, 
+						"worker-A", 
+						result);
+		
+		assertThat(handled).isTrue();
+		
+		JobExecution execution = 
+				executionRepository
+						.findById(executionId)
+						.orElseThrow();
+		
+		assertThat(execution.getStatus())
+				.isEqualTo(ExecutionStatus.DLQ);
+	}
+	
+	
+	private UUID createReadyExecution(int retries) {
 		
 		
 		Job job = Job.create(
@@ -111,7 +190,7 @@ public class StaleWorkerTests {
 				"UTC", 
 				"https://example.com", 
 				MisfirePolicy.SKIP_MISSED, 
-				1, 3, 30);
+				1, retries, 30);
 		
 		job.advanceNextRunAt(clock.instant());
 		

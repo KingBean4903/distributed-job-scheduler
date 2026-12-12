@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.execution.domain.JobExecution;
+import com.example.demo.execution.outbox.OutboxService;
 import com.example.demo.execution.repository.JobExectionRepository;
 import com.example.demo.job.Job;
 import com.example.demo.job.JobRepository;
@@ -30,6 +31,10 @@ public class JobSchedulingService {
 	private final MisfireHandler misfireHandler;
 	private Clock clock;
 	private final String CONSTANT_DATE = "2026-10-09T12:38:00.00Z";
+	
+	
+	// Outbox service
+	private final OutboxService outboxService;
 
 	
 	public JobSchedulingService(JobRepository jobRepository,
@@ -37,6 +42,7 @@ public class JobSchedulingService {
 			ScheduleCalculator scheduleCalculator,
 			SchedulingHook schedulingHook,
 			MisfireHandler misfireHandler,
+			OutboxService outboxService,
 			Clock clock) {
 		this.jobRepository = jobRepository;
 		this.executionRepository = executionRepository;
@@ -44,6 +50,8 @@ public class JobSchedulingService {
 		this.misfireHandler = misfireHandler;
 		this.scheduleCalculator = scheduleCalculator;
 		this.clock = clock;
+		
+		this.outboxService = outboxService;
 	}
 	
 	@Transactional
@@ -107,6 +115,10 @@ public class JobSchedulingService {
 					job.getSchedule(), 
 					scheduledAt, 
 					zoneId);
+			
+			
+			// Save execution event to OutboxEvents table
+			this.outboxService.enqueueExecution(execution.getId());
 			
 			job.advanceNextRunAt(nextRunAt);
 			

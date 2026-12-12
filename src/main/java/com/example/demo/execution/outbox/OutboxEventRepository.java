@@ -45,6 +45,23 @@ public interface OutboxEventRepository extends
 	int claimPending( 
 			@Param("now") Instant now,
 			@Param("limit") int limit);
+	
+	
+	// Recover stale claims
+	@Modifying
+	@Query(value = """
+			UPDATE outbox_events
+			SET status = 'PENDING',
+				claimed_at = NULL,
+				next_attempt_at = :now,
+				last_error = 'Recoverd state pub claim'
+			WHERE status = 'PUBLISHING'
+			AND claimed_at  <= :staleBefore
+			""", nativeQuery = true)
+	int recoverStaleClaims( 
+			@Param("staleBefore") Instant staleBefore,
+			@Param("now") Instant now);
+	
 
 
 }

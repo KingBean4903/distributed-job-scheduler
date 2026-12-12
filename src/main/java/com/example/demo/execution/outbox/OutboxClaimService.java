@@ -31,7 +31,7 @@ public class OutboxClaimService {
 				repository.findPendingForUpdate(now, limit);
 		
 		for (OutboxEntity event: events) {
-			event.claim();
+			event.claim(now);
 		}
 		
 		return events;

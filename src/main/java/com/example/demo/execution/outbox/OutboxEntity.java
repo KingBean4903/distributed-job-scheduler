@@ -43,6 +43,10 @@ public class OutboxEntity {
 	@Column(name="published_at")
 	private Instant publishedAt;
 	
+	// Measure stale
+	@Column(name="claimed_at")
+	private Instant claimedAt;
+	
 	
 	protected OutboxEntity() {}
 	
@@ -84,12 +88,13 @@ public class OutboxEntity {
 	}
 	
 	// Claim events
-	public void claim() {
+	public void claim(Instant now) {
 		if (status != OutboxStatus.PENDING) {
 				throw new IllegalStateException(
 						"Only pending events can be claimed");
 		}
 		
+		claimedAt = now;
 		status = OutboxStatus.PUBLISHING;
 		attempts++;
 	}
@@ -97,11 +102,12 @@ public class OutboxEntity {
 	public void markPublished(Instant now) {
 		if (status != OutboxStatus.PUBLISHING) {
 			throw new IllegalStateException( 
-					"Only publishing events can be marked as published")
+					"Only publishing events can be marked as published");
 		}
 		
 		status = OutboxStatus.PUBLISHED;
 		publishedAt = now;
+		claimedAt = null;
 	}
 	
 	public void markFailed(String error, Instant nextAttemptAt) {
@@ -112,6 +118,8 @@ public class OutboxEntity {
 		status = OutboxStatus.PENDING;
 		lastError = error;
 		this.nextAttemptAt = nextAttemptAt;
+		
+		claimedAt = null;
 	}
 	
 	public UUID getId() { return id; }
@@ -125,5 +133,6 @@ public class OutboxEntity {
 	public String getLastError() {  return lastError; }
 	public Instant getCreatedAt() { return createdAt; }
 	public Instant getPublishedAt() {  return publishedAt; }
+	public Instant getClaimedAt() { return claimedAt; }
 	
 }

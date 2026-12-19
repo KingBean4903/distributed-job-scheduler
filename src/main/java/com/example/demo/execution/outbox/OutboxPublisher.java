@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -20,7 +21,7 @@ public class OutboxPublisher {
 	
 	public OutboxPublisher(
 			OutboxEventRepository repository,
-			KafkaTemplate<String, String> kafkaTemplate,
+			@Qualifier("stringKafkaTemplate") KafkaTemplate<String, String> kafkaTemplate,
 			Clock clock) {
 		this.repository = repository;
 		this.kafkaTemplate = kafkaTemplate;

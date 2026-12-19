@@ -46,7 +46,7 @@ public class ExecutionConfig {
 	
 	
 	@Bean
-	ProducerFactory<String, ExecutionMessage> producerFactory() {
+	public ProducerFactory<String, ExecutionMessage> jsonProducerFactory() {
 		
 		Map<String, Object> props = new HashMap<>();
 		
@@ -55,6 +55,12 @@ public class ExecutionConfig {
 		props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
 		
 		return new DefaultKafkaProducerFactory<>(props);
+	}
+	
+	@Bean(name = "jsonKafkaTemplate")
+	public KafkaTemplate<String, ExecutionMessage> jsonKafkaTemplate() {
+		
+		return new KafkaTemplate<>(jsonProducerFactory());
 	}
 	
 	@Bean
@@ -86,10 +92,21 @@ public class ExecutionConfig {
 		return factory;
 	}
 	
-	
 	@Bean
-	public KafkaTemplate<String, ExecutionMessage> kafkaTemplate() {
+	public ProducerFactory<String, String> stringProducerFactory() {
 		
-		return new KafkaTemplate<>(producerFactory());
+		Map<String, Object> props = new HashMap<>();
+		
+		props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+		props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+		props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+		
+		return new DefaultKafkaProducerFactory<>(props);
+	}
+	
+	@Bean(name = "stringKafkaTemplate")
+	public KafkaTemplate<String, String> stringKafkaTemplate() {
+		
+		return new KafkaTemplate<>(stringProducerFactory());
 	}
 }
